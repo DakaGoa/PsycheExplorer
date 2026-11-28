@@ -12,6 +12,7 @@ New-Item -ItemType Directory $dist -Force | Out-Null
 $stageRoot = Join-Path $dist 'stage'
 if (Test-Path $stageRoot) { Remove-Item -Recurse -Force $stageRoot }  # temp copies only
 
+# Zips are made with tar.exe: Compress-Archive on PowerShell 5.1 writes "\" paths that break on macOS.
 # --- Windows: stage the Release folder plus the MSVC runtime (app-local) ---
 $stage = Join-Path $dist 'stage\PsycheExplorer'
 New-Item -ItemType Directory $stage -Force | Out-Null
@@ -19,7 +20,7 @@ Copy-Item build\windows\x64\runner\Release\* $stage -Recurse
 foreach ($dll in 'msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll') {
   Copy-Item "$env:WINDIR\System32\$dll" $stage
 }
-Compress-Archive -Path $stage -DestinationPath "$dist\PsycheExplorer-$version-Windows-x64.zip" -Force
+tar -a -cf "$dist\PsycheExplorer-$version-Windows-x64.zip" -C (Split-Path $stage) PsycheExplorer
 & 'C:\Program Files\Inno Setup 7\ISCC.exe' /Qp "/DAppVersion=$version" "/DSourceDir=$stage" installer\PsycheExplorer.iss
 if ($LASTEXITCODE -ne 0) { throw 'Inno Setup failed' }
 
@@ -41,7 +42,7 @@ Which file to install:
 
 Open the APK on your phone and allow installing from this source when asked.
 "@ | Set-Content "$apk\INSTALL.txt" -Encoding utf8
-Compress-Archive -Path $apk -DestinationPath "$dist\PsycheExplorer-$version-Android.zip" -Force
+tar -a -cf "$dist\PsycheExplorer-$version-Android.zip" -C (Split-Path $apk) PsycheExplorer-Android
 
 # --- iOS: Apple's tools only run on macOS, so ship the Xcode-ready project ---
 $ios = Join-Path $dist 'stage\PsycheExplorer-iOS'
@@ -60,7 +61,7 @@ This folder is the complete project, ready for that:
      Signing & Capabilities, connect your iPhone and press Run,
      or run:  flutter build ipa
 "@ | Set-Content "$ios\BUILD-ON-MAC.txt" -Encoding utf8
-Compress-Archive -Path $ios -DestinationPath "$dist\PsycheExplorer-$version-iOS-Xcode-project.zip" -Force
+tar -a -cf "$dist\PsycheExplorer-$version-iOS-Xcode-project.zip" -C (Split-Path $ios) PsycheExplorer-iOS
 
 Remove-Item -Recurse -Force (Join-Path $dist 'stage')
 Get-ChildItem $dist | Select-Object Name, @{n = 'MB'; e = { [math]::Round($_.Length / 1MB, 1) } }
